@@ -56,7 +56,7 @@ A decisão vem do teste de ponto do navegador. Para elementos com `pointer-event
 Cada achado traz `rule`, `category` (`alinhamento`, `consistência`, `legibilidade`, `layout`, `mídia` ou `acessibilidade`), `selector` (único no documento), `bounds`, `deltaPx`, `confidence` e `message`.
 
 - `medido`: geometria lida diretamente, como um ícone fora do centro da própria caixa.
-- `candidato`: hipótese que pede comparação visual. A referência vem dos irmãos ou de uma recomendação pública, nunca de um tamanho inventado.
+- `candidato`: hipótese que pede comparação visual. A referência vem dos irmãos, da relação entre medidas do próprio componente ou de uma recomendação pública, nunca de um tamanho inventado.
 - `requisito`: regra que o adaptador declarou.
 
 | Regra | O que compara |
@@ -69,6 +69,8 @@ Cada achado traz `rule`, `category` (`alinhamento`, `consistência`, `legibilida
 | `linha-texto`, `coluna-icones`, `linha-rotulo`, `linha-caixa`, `linha-final` | Bordas compartilhadas dentro de barra lateral, navegação, menu, lista e diálogo. Veja [Linhas do contêiner](#linhas-do-contêiner). |
 | `dimensao-irmaos` | Altura de controles irmãos na mesma linha. |
 | `raio-concentrico` | Raio interno contra o raio do contêiner menos o recuo, quando o filho está na zona da curva. |
+| `rotulo-campo` | Rótulo acima do campo: o espaço até o próprio campo contra o espaço até o grupo do campo anterior, com o texto de ajuda dele. Acusa quando o primeiro não é menor. |
+| `respiro-botao` | Lateral contra topo em botão que pinta a própria caixa. Acusa quando a lateral não é maior; a proporção exata é do produto. |
 | `texto-cortado` | Texto escondido por `overflow` sem reticências nem `line-clamp`. |
 | `contraste-texto` | Razão WCAG 2 entre texto e fundo; 4.5:1, ou 3:1 para texto grande. Uma ocorrência por par de cores. |
 | `alvo-minimo` | Alvo de clique menor que 24×24 px e colado a outro alvo (WCAG 2.2, 2.5.8, com a exceção de espaçamento). Links em linha e alvos ampliados por pseudo-elemento ficam de fora. |
@@ -86,6 +88,8 @@ Cada achado traz `rule`, `category` (`alinhamento`, `consistência`, `legibilida
 | `coluna-titulos`, `centro-toolbar`, `altura-toolbar`, `coluna-acoes`, `sombra-prompt` | Regiões declaradas em `selectors` e `requirements`. |
 
 Irmãos são comparados quando o contêiner tem ao menos três filhos visíveis da mesma tag, em uma única linha ou coluna; `div` e `span` também precisam ter as mesmas classes. Só há referência quando a maioria concorda.
+
+`rotulo-campo` depende de um `label` associado e mede a partir do texto, até a caixa pintada em volta do campo quando ela existe. Título, divisória ou card entre os dois campos já separam os grupos e encerram a comparação. `respiro-botao` considera só a lateral que termina em texto, porque ao lado de um ícone é comum usar menos espaço, e ignora botões só com ícone ou número, abas e itens de menu, botões sem caixa pintada, texto em mais de uma linha e conteúdo distribuído pela largura.
 
 ### Linhas do contêiner
 

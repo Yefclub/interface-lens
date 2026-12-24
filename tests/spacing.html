@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interface Lens — rótulos e botões</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:24px; background:#f7f8fa; color:#20242b; font:14px/20px Arial,sans-serif; }
+  .columns { display:flex; align-items:flex-start; gap:32px; }
+  .columns > * { width:260px; }
+  form > label, .group > label { display:block; margin-bottom:6px; }
+  input, .select { display:block; width:100%; height:36px; padding:0 10px; border:1px solid #b9c1cc; border-radius:8px; background:#fff; font:inherit; color:inherit; text-align:left; }
+  #flat > input { margin-bottom:20px; }
+  #flat > input[aria-describedby] { margin-bottom:4px; }
+  #flat > .help { margin:0 0 20px; }
+  .group { margin-bottom:20px; }
+  .affix { display:flex; align-items:center; gap:8px; padding:5px 10px; border:1px solid #b9c1cc; border-radius:8px; background:#fff; }
+  .affix input { height:24px; padding:0; border:0; border-radius:0; }
+  .wrap { display:block; margin-bottom:20px; }
+  .wrap input { margin-top:6px; }
+  #others h2 { margin:0 0 4px; font-size:16px; line-height:20px; }
+  .card { padding:4px 12px 12px; border:1px solid #d7dce3; border-radius:12px; background:#fff; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .check input { width:16px; height:16px; }
+  .buttons { display:flex; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-top:24px; }
+  .buttons button { padding:8px 16px; border:1px solid #20242b; border-radius:8px; background:#fff; color:inherit; font:inherit; }
+  .buttons .with-icon { display:inline-flex; align-items:center; gap:8px; }
+  svg { flex:none; width:20px; height:20px; }
+</style>
+<main>
+  <div class="columns">
+    <form id="flat">
+      <label for="name">Nome</label><input id="name">
+      <label for="email">E-mail</label><input id="email" aria-describedby="email-help"><p class="help" id="email-help">Usado para entrar.</p>
+      <label for="phone">Telefone</label><input id="phone">
+    </form>
+    <form id="grouped">
+      <div class="group"><label for="plan">Plano</label><button type="button" class="select" id="plan" role="combobox" aria-expanded="false">Mensal</button></div>
+      <div class="group" id="price-group"><label for="price">Valor</label><div class="affix" id="price-box"><span>R$</span><input id="price"></div></div>
+      <label class="wrap" id="note-label"><span>Observação</span><input id="note"><small style="font-size:12px">Opcional</small></label>
+    </form>
+    <div id="others">
+      <!-- Título, card, divisória e rótulo ao lado do campo separam os grupos sem depender do espaço. -->
+      <form><input aria-label="Busca"><h2 id="heading" style="margin-top:20px">Endereço</h2><label for="street" style="display:block;margin-bottom:6px">Rua</label><input id="street"></form>
+      <form style="margin-top:20px"><input aria-label="Cupom"><div class="card" id="card"><label for="city" style="display:block;margin-bottom:12px">Cidade</label><input id="city"></div></form>
+      <form style="margin-top:20px"><input aria-label="Data"><hr style="margin:8px 0"><label for="time" style="display:block;margin-bottom:18px">Hora</label><input id="time"></form>
+      <form style="margin-top:20px"><input aria-label="Senha"><div class="check"><input type="checkbox" id="keep"><label for="keep">Manter conectado</label></div></form>
+    </div>
+  </div>
+  <div class="buttons">
+    <button id="continue">Continuar</button>
+    <button id="iconed" class="with-icon" style="padding:8px 16px 8px 8px"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/></svg>Adicionar</button>
+    <!-- Nenhum destes é um rótulo dentro de um botão comum. -->
+    <button style="padding:8px 7px">1024</button>
+    <button aria-label="Maria Wolf" style="width:38px;padding:8px 0">MW</button>
+    <button role="tab" aria-selected="true" style="padding:8px">Detalhes</button>
+    <button style="padding:8px;border-color:transparent;background:none">Cancelar</button>
+    <button style="width:200px;padding:8px;text-align:left">Configurações</button>
+    <button class="with-icon" style="width:200px;padding:8px;justify-content:space-between">Ordenar<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/></svg></button>
+  </div>
+  <div class="buttons">
+    <button aria-label="Fechar" style="padding:8px"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/></svg></button>
+    <button style="padding:8px">Relatório<br>completo</button>
+  </div>
+</main>
+<script src="../skills/interface-lens/scripts/inspect.js"></script>
+<script>
+  window.runVisualTests=async function() {
+    const results=[];
+    const $=id=>document.getElementById(id);
+    const record=(name,condition,detail)=>results.push({name,passed:!!condition,detail});
+    installVisualInspector();
+    const of=rule=>VisualInspector.audit().findings.filter(f=>f.rule===rule);
+    const only=(rule,component,text)=>{ const list=of(rule); return list.length===1&&list[0].component===component&&(!text||list[0].message.includes(text)); };
+    // Aplica o desvio, confere que só o alvo é acusado e que a acusação some depois da restauração.
+    const deviate=(name,rule,component,changes,text)=>{
+      const before=changes.map(([e])=>e.style.cssText);
+      for (const [e,css] of changes) e.style.cssText+=';'+css;
+      record(name,only(rule,component,text),of(rule));
+      changes.forEach(([e],i)=>{ e.style.cssText=before[i]; });
+      record(name+': restaurado',of(rule).length===0,of(rule));
+    };
+    const label=id=>document.querySelector(`label[for="${id}"]`);
+
+    record('Formulários e botões coerentes sem achados',VisualInspector.audit().findings.length===0,VisualInspector.audit().findings);
+    record('Achados novos são da categoria layout',(()=>{ $('continue').style.padding='8px'; const f=of('respiro-botao')[0]; $('continue').style.padding=''; return f?.category==='layout'&&f.confidence==='candidato'; })());
+
+    deviate('Rótulo à mesma distância dos dois campos','rotulo-campo','E-mail',[[label('email'),'margin-bottom:20px']]);
+    deviate('Rótulo mais perto do campo anterior','rotulo-campo','E-mail',[[label('email'),'margin-bottom:24px'],[$('name'),'margin-bottom:8px']]);
+    deviate('Texto de ajuda conta como parte do campo anterior','rotulo-campo','Telefone',[[$('email-help'),'margin-bottom:4px']]);
+    deviate('Rótulo em grupo próprio, medido até a caixa pintada','rotulo-campo','Valor',[[label('price'),'margin-bottom:24px']],'a 26 px do próprio campo');
+    deviate('Rótulo que envolve o campo','rotulo-campo','ObservaçãoOpcional',[[$('note'),'margin-top:20px']]);
+
+    deviate('Botão com a lateral igual ao topo','respiro-botao','Continuar',[[$('continue'),'padding:12px']],'Espaço de 13 px na lateral e 13 px no topo');
+    deviate('Botão com a lateral menor que o topo','respiro-botao','Continuar',[[$('continue'),'padding:0 6px;height:40px']]);
+    deviate('Botão com ícone: vale a lateral do texto','respiro-botao','Adicionar',[[$('iconed'),'padding:8px 8px 8px 16px']]);
+    $('continue').style.padding='8px 10px';
+    record('Lateral pouco maior que o topo não é acusada',of('respiro-botao').length===0,of('respiro-botao'));
+    $('continue').style.padding='';
+
+    record('Restauração sem candidatos residuais',VisualInspector.audit().findings.length===0,VisualInspector.audit().findings);
+    window.visualTestResults={passed:results.every(r=>r.passed),results};
+    return window.visualTestResults;
+  };
+</script>
+</html>

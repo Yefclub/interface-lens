@@ -11,7 +11,7 @@ function installVisualInspector(options) {
     return null;
   }
   window.VisualInspector?.remove();
-  const VERSION='3.3.0';
+  const VERSION='3.4.0';
   const style=options.mockStyle || null;
   const hooks=options.selectors || {};
   const nameAttributes=options.nameAttributes || [];
@@ -913,13 +913,62 @@ function installVisualInspector(options) {
     const list=all(LINE_CONTAINERS+(hooks.lines ? ','+hooks.lines : '')+(hooks.sidebar ? ','+hooks.sidebar : ''));
     return [...new Set(list)].filter(c=>!own(c) && box(c).width>120 && box(c).height>24 && visible(c) && shown(c)).map(c=>containerLines(c,tolerance));
   }
+  // Um rótulo empilhado pertence ao que está mais perto dele. Devolve os que não estão mais perto do próprio campo
+  // que do grupo do campo anterior, medindo do texto do rótulo até o que está desenhado logo acima e logo abaixo.
+  function looseLabels(m, tolerance) {
+    const fields=m.controls.filter(e=>e.matches(FIELD) || e.labels?.length);
+    if (fields.length<2 || !fields.some(e=>e.labels?.length)) return [];
+    const ink=e=>{ const range=document.createRange(); range.selectNodeContents(e); return range.getBoundingClientRect(); };
+    const textParts=new Map(m.internals.map(c=>[c.element,c.parts]));
+    const drawn=[...new Set([...m.controls,...m.textParents,...m.components.map(c=>c.element).filter(e=>paintsBox(e)),...all('hr,[role="separator"]').filter(shown)])]
+      .filter(e=>!floating(e)).map(e=>({ element:e, rect:m.textParents.has(e) && !surface(e) ? ink(e) : box(e) }));
+    const misses=[];
+    for (const field of fields) for (const label of field.labels || []) {
+      const target=box(field), text=(textParts.get(label) || []).filter(p=>p.type==='Texto' && !within(p.element,field) && p.bounds.bottom<=target.top+tolerance);
+      if (!text.length) continue;
+      const top=Math.min(...text.map(p=>p.bounds.y)), bottom=Math.max(...text.map(p=>p.bounds.bottom));
+      const column=drawn.filter(d=>d.rect.right>target.left+tolerance && d.rect.left<target.right-tolerance && !text.some(p=>within(p.element,d.element)));
+      const previous=column.filter(d=>d.rect.bottom<=top+tolerance).sort((a,b)=>b.rect.bottom-a.rect.bottom)[0];
+      if (!previous) continue;
+      // Só compara com o que é de outro campo; um título ou uma divisória no meio já separam os grupos.
+      let group=previous.element;
+      while (up(group) && !within(label,up(group))) group=up(group);
+      const ofField=f=>within(f,group) || [...(f.labels || [])].some(l=>within(previous.element,l)) || ['aria-describedby','aria-errormessage'].some(a=>previous.element.id && (f.getAttribute(a) || '').split(/\s+/).includes(previous.element.id));
+      if (!fields.some(f=>f!==field && ofField(f))) continue;
+      // Uma caixa pintada em volta do rótulo, como um card por campo, também separa.
+      let boxed=false;
+      for (let a=label; a && !within(previous.element,a); a=up(a)) boxed ||= paintsBox(a);
+      if (boxed) continue;
+      const below=Math.min(target.top,...column.filter(d=>d.rect.top>=bottom-tolerance).map(d=>d.rect.top))-bottom, above=top-previous.rect.bottom;
+      if (below>=above-tolerance) misses.push({ element:label, below, above });
+    }
+    return misses;
+  }
+  // Espaço entre o texto e as bordas de um botão que pinta a própria caixa; null quando a comparação não se aplica.
+  // Só entra a lateral que termina em texto: ao lado de um ícone é comum usar menos espaço.
+  function buttonRoom(e, parts) {
+    const b=box(e), role=e.getAttribute('role'), texts=parts.filter(p=>p.type==='Texto');
+    if (role && !/^(button|link)$/.test(role) || e.localName==='summary' || computed(e).display==='inline' || b.width<=b.height || !paintsBox(e,0,0)) return null;
+    // Número de página e dia do calendário têm largura fixa; o que importa neles é a grade.
+    if (!texts.length || parts.some(p=>p.inferred) || !/\p{L}/u.test(texts.map(p=>p.text).join(''))) return null;
+    const middle=midY(texts[0].bounds);
+    if (!parts.every(p=>p.bounds.y<middle && p.bounds.bottom>middle)) return null;
+    const height=Math.max(...parts.map(p=>Math.max(p.bounds.height,p.type==='Texto' && parseFloat(computed(p.element).lineHeight) || 0)));
+    // Conteúdo distribuído pela largura, como texto e seta em pontas opostas, é uma linha e não um rótulo.
+    const row=[...parts].sort((x,y)=>x.bounds.x-y.bounds.x);
+    if (row.slice(1).some((p,i)=>p.bounds.x-row[i].bounds.right>height)) return null;
+    const sides=[];
+    if (row[0].type==='Texto') sides.push(row[0].bounds.x-b.x);
+    if (row.at(-1).type==='Texto') sides.push(b.right-row.at(-1).bounds.right);
+    return sides.length ? { side:round(Math.max(...sides)), top:round((b.height-height)/2) } : null;
+  }
   const findingElement=new WeakMap();
   const CATEGORY={};
   for (const [category,rules] of Object.entries({
     alinhamento:'icone-texto-y icone-botao-x icone-botao-y conteudo-botao-x icone-slot-x icone-slot-y componente-linha-y linha-texto coluna-icones linha-rotulo linha-caixa linha-final coluna-titulos centro-toolbar coluna-acoes',
     consistência:'ritmo-gap borda-inicial dimensao-irmaos raio-concentrico quase-igual-altura quase-igual-raio altura-toolbar padrao-width padrao-height sombra-prompt esquema-nativo',
     legibilidade:'texto-cortado contraste-texto texto-pequeno',
-    layout:'estouro-horizontal',
+    layout:'estouro-horizontal rotulo-campo respiro-botao',
     mídia:'imagem-quebrada imagem-distorcida',
     acessibilidade:'alvo-minimo controle-sem-nome imagem-sem-alt campo-sem-rotulo clicavel-sem-papel hierarquia-titulos zoom-bloqueado'
   })) for (const rule of rules.split(' ')) CATEGORY[rule]=category;
@@ -964,6 +1013,11 @@ function installVisualInspector(options) {
         const left=Math.min(...parts.map(p=>p.bounds.x)), right=Math.max(...parts.map(p=>p.bounds.right));
         add('conteudo-botao-x',e,Math.abs((left+right)/2-centerX(e)),'O conjunto texto/ícone está fora do centro horizontal do botão.','candidato');
       }
+      const room=buttonRoom(e,parts);
+      if (room && room.side<=room.top) flag('respiro-botao',e,null,`Espaço de ${room.side} px na lateral e ${room.top} px no topo; o texto fica apertado quando a lateral não é maior que o topo.`,'candidato');
+    }
+    for (const {element,below,above} of looseLabels(m,tolerance)) {
+      flag('rotulo-campo',element,null,`Rótulo a ${round(below)} px do próprio campo e a ${round(above)} px do grupo anterior; mais perto do próprio campo, os dois são lidos como um par.`,'candidato');
     }
     const textOwners=new Set(m.internals.filter(c=>c.parts.some(p=>p.type.startsWith('Texto'))).map(c=>c.element));
     for (const {element:e} of m.components) {

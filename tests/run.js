@@ -148,7 +148,7 @@ async function linesAtScale(page, base) {
       if (!r.passed) { failed++; if (r.detail !== undefined) console.log('         ' + JSON.stringify(r.detail)); }
     }
   };
-  for (const file of ['browser.html', 'context.html', 'focus.html', 'lines.html']) {
+  for (const file of ['browser.html', 'context.html', 'focus.html', 'lines.html', 'spacing.html']) {
     await page.goto(base + file);
     print(file, (await page.evaluate(() => window.runVisualTests())).results);
   }
